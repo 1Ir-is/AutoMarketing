@@ -15,9 +15,11 @@ import {
   Edit3,
   Trash2,
   Eye,
+  Send,
 } from "lucide-react";
 import AITopicGenerator from "../../components/AITopicGenerator";
 import AIContentGenerator from "../../components/AIContentGenerator";
+import SocialMediaPublisher from "../../components/SocialMediaPublisher";
 
 const WorkspaceDetailPage = () => {
   const { workspaceId } = useParams();
@@ -26,6 +28,8 @@ const WorkspaceDetailPage = () => {
   const [newlyCreatedTopics, setNewlyCreatedTopics] = useState([]);
   const [showContentGenerator, setShowContentGenerator] = useState(false);
   const [selectedTopicForContent, setSelectedTopicForContent] = useState(null);
+  const [showPublisher, setShowPublisher] = useState(false);
+  const [publishableContent, setPublishableContent] = useState([]);
 
   // Mock data - trong thực tế sẽ lấy từ API dựa trên workspaceId
   const initialWorkspace = {
@@ -302,83 +306,17 @@ const WorkspaceDetailPage = () => {
     setActiveTab("topics");
 
     // Hiển thị thông báo success với react-hot-toast
-    toast.success(
-      `🎉 Đã tạo thành công ${newTopics.length} topics mới! AI đang tiếp tục tạo content...`,
-      {
-        duration: 6000,
-        position: "top-center",
-        style: {
-          background: "linear-gradient(to right, #8b5cf6, #a855f7)",
-          color: "#fff",
-          fontSize: "16px",
-          fontWeight: "bold",
-          padding: "16px 24px",
-        },
-      }
-    );
-
-    // Tự động tạo content cho từng topic vừa được tạo
-    setTimeout(async () => {
-      let totalContentGenerated = 0;
-
-      for (const topicId of createdTopicIds) {
-        try {
-          // Tìm topic trong workspace
-          let selectedTopic = null;
-          workspace.campaigns.forEach((campaign) => {
-            if (campaign.topicsList) {
-              const topic = campaign.topicsList.find((t) => t.id === topicId);
-              if (topic) {
-                selectedTopic = topic;
-              }
-            }
-          });
-
-          if (selectedTopic) {
-            // Gọi hàm tạo content tự động
-            const generatedContent = await generateContentForTopic(
-              selectedTopic
-            );
-            totalContentGenerated += generatedContent.length;
-
-            // Cập nhật số lượng posts trong topic
-            setWorkspace((prevWorkspace) => {
-              const updatedWorkspace = { ...prevWorkspace };
-              updatedWorkspace.campaigns.forEach((campaign) => {
-                if (campaign.topicsList) {
-                  const topicIndex = campaign.topicsList.findIndex(
-                    (t) => t.id === topicId
-                  );
-                  if (topicIndex !== -1) {
-                    campaign.topicsList[topicIndex].posts =
-                      generatedContent.length;
-                    campaign.content += generatedContent.length;
-                  }
-                }
-              });
-              return updatedWorkspace;
-            });
-          }
-        } catch (error) {
-          console.error("Lỗi khi tạo content cho topic:", error);
-        }
-      }
-
-      // Hiển thị thông báo hoàn thành
-      toast.success(
-        `🎊 Hoàn thành! Đã tạo tổng cộng ${totalContentGenerated} nội dung cho ${newTopics.length} topics mới!`,
-        {
-          duration: 8000,
-          position: "top-center",
-          style: {
-            background: "linear-gradient(to right, #10b981, #059669)",
-            color: "white",
-            fontWeight: "bold",
-            padding: "16px 24px",
-          },
-        }
-      );
-    }, 2000); // Delay 2 giây để người dùng thấy topics được tạo trước
+    toast.success(`✅ Đã tạo thành công ${newTopics.length} topics mới!`, {
+      duration: 3000,
+      position: "top-center",
+      style: {
+        background: "linear-gradient(to right, #10b981, #059669)",
+        color: "#fff",
+        fontSize: "16px",
+        fontWeight: "bold",
+        padding: "16px 24px",
+      },
+    });
   };
 
   // Danh sách campaigns để truyền vào AITopicGenerator
@@ -528,6 +466,26 @@ const WorkspaceDetailPage = () => {
     // navigate(`/dashboard/content?topicId=${selectedTopicForContent.id}`);
   };
 
+  // Function để xử lý khi publish thành công từ tab Publish
+  const handlePublishSuccess = (publishResult) => {
+    toast.success(
+      `🎉 Đã publish thành công ${publishResult.publishedContent.length} nội dung lên ${publishResult.publishedPlatforms.length} nền tảng!`,
+      {
+        duration: 4000,
+        position: "top-center",
+        style: {
+          background: "linear-gradient(to right, #10b981, #059669)",
+          color: "white",
+          fontWeight: "bold",
+          padding: "16px 24px",
+        },
+      }
+    );
+
+    setShowPublisher(false);
+    setPublishableContent([]);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -633,6 +591,11 @@ const WorkspaceDetailPage = () => {
                 id: "topics",
                 label: "Topics",
                 icon: <Folder size={16} />,
+              },
+              {
+                id: "publish",
+                label: "Publish",
+                icon: <Send size={16} />,
               },
               {
                 id: "analytics",
@@ -807,6 +770,284 @@ const WorkspaceDetailPage = () => {
                     )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "publish" && (
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  🚀 Publish Content lên Mạng Xã Hội
+                </h3>
+                <button
+                  onClick={() => {
+                    // Get all available content from all campaigns
+                    const allContent = workspace.campaigns.reduce(
+                      (acc, campaign) => {
+                        if (campaign.topicsList) {
+                          campaign.topicsList.forEach((topic) => {
+                            // Mock some content for each topic
+                            for (let i = 0; i < topic.posts; i++) {
+                              acc.push({
+                                id: `${topic.id}_content_${i}`,
+                                topicId: topic.id,
+                                topicName: topic.title,
+                                campaignName: campaign.name,
+                                type: [
+                                  "promotional",
+                                  "educational",
+                                  "social_proof",
+                                ][i % 3],
+                                content: `Nội dung mẫu cho topic "${
+                                  topic.title
+                                }" - Post ${
+                                  i + 1
+                                }.\n\n🔥 Khuyến mãi đặc biệt!\n✨ Chất lượng cao\n💯 Uy tín hàng đầu\n\n👉 Đặt hàng ngay!`,
+                                hashtags: [
+                                  `#${topic.title.replace(/\s+/g, "")}`,
+                                  "#Marketing",
+                                  "#Sale",
+                                  "#Quality",
+                                ],
+                                platforms: ["Facebook", "Instagram"],
+                                estimatedReach:
+                                  Math.floor(Math.random() * 5000) + 1000,
+                                bestTimeToPost: "14:00 - 16:00",
+                                status: "ready",
+                                createdDate: new Date().toISOString(),
+                              });
+                            }
+                          });
+                        }
+                        return acc;
+                      },
+                      []
+                    );
+
+                    setPublishableContent(allContent);
+                    setShowPublisher(true);
+                  }}
+                  className="bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-2 rounded-lg font-medium hover:from-green-700 hover:to-green-800 transition-all flex items-center"
+                >
+                  <Send size={16} className="mr-2" />
+                  Publish Content
+                </button>
+              </div>
+
+              {/* Statistics Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-xl border border-blue-200">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-blue-900">
+                      Content Sẵn Sàng
+                    </h4>
+                    <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                      <Folder className="text-white" size={20} />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-bold text-blue-900 mb-2">
+                    {workspace.campaigns.reduce(
+                      (total, campaign) =>
+                        total +
+                        (campaign.topicsList?.reduce(
+                          (topicTotal, topic) => topicTotal + topic.posts,
+                          0
+                        ) || 0),
+                      0
+                    )}
+                  </div>
+                  <p className="text-sm text-blue-700">
+                    Nội dung đã tạo và sẵn sàng publish
+                  </p>
+                </div>
+
+                <div className="bg-gradient-to-br from-green-50 to-green-100 p-6 rounded-xl border border-green-200">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-green-900">Đã Publish</h4>
+                    <div className="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center">
+                      <Send className="text-white" size={20} />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-bold text-green-900 mb-2">
+                    24
+                  </div>
+                  <p className="text-sm text-green-700">
+                    Bài đăng đã được publish thành công
+                  </p>
+                </div>
+
+                <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-6 rounded-xl border border-purple-200">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-purple-900">Tương Tác</h4>
+                    <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
+                      <TrendingUp className="text-white" size={20} />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-bold text-purple-900 mb-2">
+                    1.2K
+                  </div>
+                  <p className="text-sm text-purple-700">
+                    Lượt tương tác trong 30 ngày qua
+                  </p>
+                </div>
+              </div>
+
+              {/* Recent Published Content */}
+              <div className="bg-white border border-gray-200 rounded-xl">
+                <div className="p-6 border-b border-gray-200">
+                  <h4 className="font-semibold text-gray-900">
+                    Nội dung gần đây
+                  </h4>
+                </div>
+                <div className="divide-y divide-gray-200">
+                  {[
+                    {
+                      id: 1,
+                      title: "Flash Sale Weekend - Khuyến mãi đặc biệt",
+                      platform: "Facebook + Instagram",
+                      status: "published",
+                      publishedAt: "2 giờ trước",
+                      engagement: { likes: 45, comments: 12, shares: 8 },
+                    },
+                    {
+                      id: 2,
+                      title: "Tips sử dụng sản phẩm hiệu quả",
+                      platform: "LinkedIn",
+                      status: "published",
+                      publishedAt: "5 giờ trước",
+                      engagement: { likes: 23, comments: 7, shares: 3 },
+                    },
+                    {
+                      id: 3,
+                      title: "Khách hàng đánh giá 5 sao",
+                      platform: "Instagram",
+                      status: "scheduled",
+                      publishedAt: "Lên lịch 18:00 hôm nay",
+                      engagement: { likes: 0, comments: 0, shares: 0 },
+                    },
+                  ].map((post) => (
+                    <div
+                      key={post.id}
+                      className="p-6 hover:bg-gray-50 transition-colors"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <h5 className="font-medium text-gray-900 mb-1">
+                            {post.title}
+                          </h5>
+                          <div className="flex items-center space-x-4 text-sm text-gray-600">
+                            <span>📱 {post.platform}</span>
+                            <span>⏰ {post.publishedAt}</span>
+                            <span
+                              className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                post.status === "published"
+                                  ? "bg-green-100 text-green-800"
+                                  : "bg-yellow-100 text-yellow-800"
+                              }`}
+                            >
+                              {post.status === "published"
+                                ? "Đã đăng"
+                                : "Đã lên lịch"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-6 text-sm text-gray-600">
+                          <div className="flex items-center space-x-1">
+                            <span>👍</span>
+                            <span>{post.engagement.likes}</span>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <span>💬</span>
+                            <span>{post.engagement.comments}</span>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <span>🔄</span>
+                            <span>{post.engagement.shares}</span>
+                          </div>
+                          <button className="text-blue-600 hover:text-blue-800">
+                            <Eye size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="p-6 border-t border-gray-200 text-center">
+                  <button className="text-blue-600 hover:text-blue-800 font-medium text-sm">
+                    Xem tất cả nội dung đã publish →
+                  </button>
+                </div>
+              </div>
+
+              {/* Platform Connection Status */}
+              <div className="bg-white border border-gray-200 rounded-xl">
+                <div className="p-6 border-b border-gray-200">
+                  <h4 className="font-semibold text-gray-900">
+                    Trạng thái kết nối
+                  </h4>
+                </div>
+                <div className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[
+                      {
+                        name: "Facebook",
+                        icon: "📘",
+                        connected: true,
+                        posts: 15,
+                      },
+                      {
+                        name: "Instagram",
+                        icon: "📷",
+                        connected: true,
+                        posts: 12,
+                      },
+                      {
+                        name: "LinkedIn",
+                        icon: "💼",
+                        connected: true,
+                        posts: 8,
+                      },
+                      {
+                        name: "Twitter/X",
+                        icon: "🐦",
+                        connected: false,
+                        posts: 0,
+                      },
+                      {
+                        name: "TikTok",
+                        icon: "🎵",
+                        connected: false,
+                        posts: 0,
+                      },
+                    ].map((platform) => (
+                      <div
+                        key={platform.name}
+                        className="flex items-center justify-between p-4 border border-gray-200 rounded-lg"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <span className="text-2xl">{platform.icon}</span>
+                          <div>
+                            <div className="font-medium text-gray-900">
+                              {platform.name}
+                            </div>
+                            <div className="text-sm text-gray-600">
+                              {platform.connected
+                                ? `${platform.posts} bài đăng`
+                                : "Chưa kết nối"}
+                            </div>
+                          </div>
+                        </div>
+                        <div
+                          className={`w-3 h-3 rounded-full ${
+                            platform.connected ? "bg-green-500" : "bg-red-500"
+                          }`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -1167,6 +1408,14 @@ const WorkspaceDetailPage = () => {
         onGenerate={handleContentGenerated}
         selectedTopic={selectedTopicForContent}
         campaigns={campaignsForGenerator}
+      />
+
+      {/* Social Media Publisher Modal */}
+      <SocialMediaPublisher
+        isOpen={showPublisher}
+        onClose={() => setShowPublisher(false)}
+        selectedContent={publishableContent}
+        onPublishSuccess={handlePublishSuccess}
       />
     </div>
   );

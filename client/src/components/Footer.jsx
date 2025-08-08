@@ -4,7 +4,7 @@ import { Mail, Phone, MapPin } from "lucide-react";
 export default function Footer() {
   return (
     <footer
-      className="bg-gray-100 text-gray-700 pt-16 pb-10 border-t border-gray-200"
+      className="bg-blue-50 text-gray-700 pt-16 pb-10 border-t border-gray-200"
       data-aos="fade-up"
     >
       <div className="container mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-10">
